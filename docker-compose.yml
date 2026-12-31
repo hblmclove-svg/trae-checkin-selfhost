@@ -1,0 +1,23 @@
+name: trae-checkin
+
+services:
+  checkin:
+    build: .
+    container_name: trae-checkin
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8787"
+      DATA_DIR: /data
+      # 关掉内置定时改用外部 cron 时，把下面这行取消注释并留空值：
+      # SCHEDULE_TIMES: ""
+    ports:
+      # 默认只绑宿主机回环：外部必须经 Caddy/Nginx 反代才能访问。
+      # 若反代本身也在 Docker 里（如 Nginx Proxy Manager），把下面改成 "8787:8787" 并只在内网放行。
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - data:/data
+
+volumes:
+  data:

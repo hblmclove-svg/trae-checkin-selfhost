@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+data/
+backups/
+.git/
+.gitignore
+*.md
+deploy/
+gen-env.sh
+docker-compose.yml
+Dockerfile
+.dockerignore

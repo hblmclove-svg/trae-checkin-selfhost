@@ -1,0 +1,13 @@
+{
+  "name": "trae-checkin-selfhost",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Trae / WorkBuddy / Qoder 每日签到 · 自建服务器版（worker.js 原样保留，本层只做 Node 适配）",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.mjs"
+  }
+}

@@ -1,0 +1,26 @@
+[Unit]
+Description=Trae / WorkBuddy / Qoder daily check-in (self-hosted)
+Documentation=https://github.com/ggzhzc/workbuddy-trae-checkin
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/trae-checkin
+ExecStart=/usr/bin/node /opt/trae-checkin/server.mjs
+# server.mjs 会自动读 /opt/trae-checkin/.env，所以这里不需要额外配置。
+# 若你更想把密钥放 /etc：复制 .env 到 /etc/trae-checkin.env 即可生效（可选，不建也不影响启动）。
+EnvironmentFile=-/etc/trae-checkin.env
+Restart=on-failure
+RestartSec=5
+
+# 可选加固：用非 root 用户运行（需要先把 /opt/trae-checkin/data 与 /opt/trae-checkin 给该用户）
+# User=traecheckin
+# Group=traecheckin
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target
