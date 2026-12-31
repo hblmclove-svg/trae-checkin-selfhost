@@ -1,7 +1,8 @@
-# Caddy 反代示例：把 checkin.example.com 换成你自己的域名，DNS A/AAAA 记录指向服务器
+# Caddy 反代示例：默认站点地址用 127.0.0.1（仅本机访问，HTTP）
+# 对外部署时把站点地址那一行的 127.0.0.1 替换成自己的域名（DNS A/AAAA 记录指向服务器，放行 80/443），
+# reverse_proxy 那行保持 127.0.0.1:8787 不变；Caddy 会自动申请并续期 Let's Encrypt 证书。
 # 安装：sudo cp deploy/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
-# Caddy 会自动申请并续期 Let's Encrypt 证书（需要 80/443 可从公网访问）
 
-checkin.example.com {
+127.0.0.1 {
 	reverse_proxy 127.0.0.1:8787
 }

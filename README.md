@@ -54,7 +54,7 @@ node server.mjs       # 自动读取同目录 .env
 
 浏览器打开 <http://127.0.0.1:8787>，输入 `.env` 里的 `ADMIN_TOKEN` 登录。
 
-> 请用 `http://127.0.0.1` 或 `https://域名` 访问：页面上的「复制」按钮依赖浏览器剪贴板 API，纯 `http://IP` 下不可用（签到功能本身不受影响）。
+> 请用 `http://127.0.0.1:8787` 访问（实际部署时可把 `127.0.0.1` 替换成自己的域名并配 HTTPS）：页面上的「复制」按钮依赖浏览器剪贴板 API，纯 `http://IP` 下不可用（签到功能本身不受影响）。
 
 > `gen-env.sh` 只负责生成密钥，不会打印出来；`cat .env` 自己保存好，尤其是 `MASTER_KEY`。
 
@@ -67,13 +67,16 @@ node server.mjs       # 自动读取同目录 .env
 ### 情况 1：有 systemd 的 Linux（Debian / Ubuntu / CentOS / 飞牛 fnOS 等 VPS 或 NAS）
 
 ```bash
-sudo mkdir -p /opt/trae-checkin
-sudo cp -r . /opt/trae-checkin
+# 获取代码（二选一）：直接 git clone，或把当前目录拷过去
+sudo git clone https://github.com/hblmclove-svg/trae-checkin-selfhost.git /opt/trae-checkin
+# 或者：sudo mkdir -p /opt/trae-checkin && sudo cp -r . /opt/trae-checkin
+
 cd /opt/trae-checkin
 sudo ./gen-env.sh                     # 生成 .env（server.mjs 会自动读取它，无需另配环境变量）
 
-# 把单元里的 node 路径换成实际路径：which node
-sudo sed -i "s#/usr/bin/node#$(command -v node)#" deploy/trae-checkin.service
+# 把单元里的 node 路径换成实际路径（先确认 which node 有输出）
+NODE_BIN=$(command -v node)
+sudo sed -i "s#/usr/bin/node#${NODE_BIN}#" deploy/trae-checkin.service
 sudo cp deploy/trae-checkin.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now trae-checkin
@@ -90,6 +93,7 @@ journalctl -u trae-checkin -f
 用项目自带的 `deploy/checkin-ctl.sh`（纯 POSIX sh，不依赖 Docker / systemd）：
 
 ```bash
+# 先像情况 1 那样把项目放到持久化路径（如 git clone https://github.com/hblmclove-svg/trae-checkin-selfhost.git /volume1/docker/trae-checkin）
 cd /volume1/docker/trae-checkin     # 换成你的持久化路径
 ./gen-env.sh
 sh deploy/checkin-ctl.sh start      # 启动；日志写到 data/server.log
@@ -157,14 +161,16 @@ docker compose logs -f
 
 ## 三、暴露到外网（HTTPS，Caddy 示例）
 
+> `deploy/Caddyfile` 默认站点地址用 `127.0.0.1`（仅本机可访问）；**对外部署时，把配置站点地址那一行的 `127.0.0.1` 替换成自己的域名即可**（`reverse_proxy 127.0.0.1:8787` 那行保持不变；域名 A/AAAA 记录指向服务器、防火墙放行 80/443），Caddy 会自动申请并续期 Let's Encrypt 证书。
+
 ```bash
-sudo cp deploy/Caddyfile /etc/caddy/Caddyfile
-sudo sed -i 's/checkin\.example\.com/你的域名/' /etc/caddy/Caddyfile
+sudo cp deploy/Caddyfile /etc/caddy/Caddyfile   # 默认站点地址 127.0.0.1，直接可用
 sudo systemctl reload caddy
 ```
 
-- DNS 把域名 A/AAAA 指到服务器；防火墙只放行 80/443。**不要把 8787 直接暴露公网**（登录密码在 header 里明文走）。
-- Caddy 自动申请/续期 Let's Encrypt 证书。
+- 本机访问：`http://127.0.0.1`（Caddy 反代到 `127.0.0.1:8787`）。
+- 对外访问：编辑 `/etc/caddy/Caddyfile`，把站点地址 `127.0.0.1` 替换成自己的域名（不要带 `http://`），再 `sudo systemctl reload caddy`，之后访问 `https://自己的域名`。
+- 防火墙只放行 80/443。**不要把 8787 直接暴露公网**（登录密码在 header 里明文走）。
 - 没有公网 IP / 没有域名：用 **Cloudflare Tunnel**（`cloudflared tunnel --url http://127.0.0.1:8787`）或只在内网 + Tailscale 访问。
 - 用 Nginx 反代时记得传 `X-Forwarded-Proto https`（`proxy_set_header X-Forwarded-Proto $scheme;`）。
 
@@ -324,7 +330,7 @@ sudo systemctl restart trae-checkin   # systemd
 | 启动打印 `[配置错误] ...` 并退出 | 按提示补 `.env`：多半是没跑 `./gen-env.sh`，或 `MASTER_KEY` 解码后不足 32 字节（重新 `openssl rand -base64 32`，须 44 字符、`=` 结尾） |
 | Docker 改了 `.env` / `SCHEDULE_TIMES` 不生效 | 重建容器：`docker compose up -d`（不是 `restart`） |
 | 端口被占 | 改 `PORT`，或停掉占用进程 |
-| 页面打不开 / 复制按钮无效 | 用 `http://127.0.0.1` 或 `https://` 域名访问，不要用 `http://IP` |
+| 页面打不开 / 复制按钮无效 | 用 `http://127.0.0.1:8787` 访问（对外部署可替换成自己的域名走 HTTPS），不要用 `http://IP` |
 | 定时没跑 | 日志应有 `内置定时（Asia/Shanghai）：08:10、10:20`；确认没把 `SCHEDULE_TIMES` 清空、当前北京时间已到点。也可 `curl -X POST http://127.0.0.1:8787/cron -H "X-Cron-Secret: ..."` 手动验证 |
 | 想看完整签到结果 | 裸机 `cat data/last-cron.json`；Docker `docker compose exec checkin cat /data/last-cron.json` |
 | 「今日已签 / 限流 N 分钟 / 令牌失效 / 无可领」等状态含义 | 见上游 README「控制台」「常见问题」两节 |
